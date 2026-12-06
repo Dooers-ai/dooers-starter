@@ -45,6 +45,24 @@ Build production agents that run on **Dooers** (chat UI, Studio, WhatsApp, threa
 
 ---
 
+## Database hygiene (shared managed cluster)
+
+`database.type: dooers` puts the agent's database on a cluster shared with every other agent, app and
+RAG of the platform. Keep its cost proportional to the agent's real use:
+
+- **One pool, opened once.** Use `await agent_server.database()` (the SDK's pool). Never open a
+  connection per request, never create your own pool, and never call `asyncpg.connect` in a tool.
+- **Schema once, at startup.** `CREATE TABLE/INDEX IF NOT EXISTS` and other DDL go in the boot
+  migration, never in a handler or tool that runs per message.
+- **No polling loops.** Do not run `while True: … sleep(n)` against the database. Use scheduled
+  tasks (the starter's schedules) or react to the incoming event.
+- **Sync by difference, in batches.** When syncing an external system (CRM, PMS, ERP), fetch what
+  changed and write it with one `INSERT … ON CONFLICT … DO UPDATE` per batch (`executemany` or
+  `unnest`), not a `SELECT` + `UPDATE` per row on every run. Skip rows whose content did not change.
+- **Index what you filter on.** Every `WHERE` / `ORDER BY` column used per message needs an index;
+  never `LIKE '%…%'` over a growing table without `pg_trgm`.
+- **Vectors belong in the managed RAG**, not in the agent's database.
+
 ## Best practices for developer agents
 
 ### 1. Credentials & paid / authenticated tools
@@ -288,6 +306,7 @@ SDK reference: https://github.com/Dooers-ai/dooers-agents-server/blob/main/docs/
 - Volatile data (date, user name, document list) in `policies.py`
 - Dropping `document` parts or stuffing whole files into the prompt (use `doc_processing` + the tool)
 - Custom message tables or asyncpg pools (use the SDK database façade)
+- A connection, DDL or polling loop per message/tick against the database (see [Database hygiene](#database-hygiene-shared-managed-cluster))
 - Skipping `run_start` / `run_end`, swallowing errors silently (use `record_soft_failure`)
 - Committing `.env` / `env.prod` / service-account JSON
 - Pushing without `poe check` and `poe test`
