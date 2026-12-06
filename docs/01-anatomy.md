@@ -79,6 +79,7 @@ tests/                          # Invariantes: catálogo de tools, parser de Ski
 ## Anti-patterns
 
 - Não reimplemente persistência de threads — `memory`, `settings` e `await agent_server.database()` já existem.
+- Não abra conexão por mensagem, não rode DDL (`CREATE … IF NOT EXISTS`) fora da migração de boot e não faça loops de polling no banco: o banco gerenciado fica num cluster compartilhado com todos os agentes, apps e RAG. Sincronizações com sistemas externos gravam só o que mudou, em lote (`INSERT … ON CONFLICT`). Detalhes em `skills.md` → *Database hygiene*.
 - Não coloque data, nome do usuário ou lista de documentos no prompt estático (quebra o cache).
 - Não crie um agente por domínio com handoffs: um agente + Skills + tools estáveis é mais barato, mais previsível e mais fácil de testar.
 - Não exponha credenciais da plataforma no código do agente.

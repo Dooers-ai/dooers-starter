@@ -17,7 +17,10 @@ from src.modules.rag.service import rag_service
 
 logger = logging.getLogger(__name__)
 
-_HYDRATE_TTL_SECONDS = 8.0
+# Settings are read on every message, and each miss is a call to the RAG service (and a query
+# on the organization's RAG database). Edits made through this agent's settings invalidate the
+# cache at once (knowledge_settings_hook); only uploads made elsewhere wait up to this long.
+_HYDRATE_TTL_SECONDS = 120.0
 _cache: dict[str, tuple[float, dict[str, list[dict[str, Any]]]]] = {}
 
 
